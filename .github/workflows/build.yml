@@ -141,3 +141,12 @@ jobs:
         with:
           name: ImmortalWrt-build-result
           path: ImmortalWrt/bin/targets
+
+      - name: 导出自定义暂存文件 (Export manual files from ~/export-out)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-export-${{ github.run_number }}
+          path: ~/export-out/*
+          if-no-files-found: ignore
+          retention-days: 7
