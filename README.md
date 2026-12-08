@@ -57,9 +57,19 @@
 1. 自动编译会加载config/master.diffconfig使用`make defconfig`命令生成编译配置
 ### 通过 SSH 连接到 Github Actions 进行编译
 1. 需要自己生成编译配置文件
+
 2. 25.12.config   master.config   master.diffconfig分别对应了25.12分支的全部配置，master分支的全部配置，master的差异配置
+
 3. 需要生成新的差异配置可以在SSH中使用`./scripts/diffconfig.sh > master.diffconfig`生成
+
 4. SSH中需要导出的文件可以放在ImmortalWrt/update中会自动打包上传
+
+5. 需要加载自定义配置文件执行以下命令
+   ```shell
+   cp ../config/master.diffconfig .config && make defconfig
+   ```
+
+
 
 ## 如何定制 config 和 feeds：
 
