@@ -49,20 +49,48 @@ jobs:
           path: ImmortalWrt
 
       - name: 复制当前仓库的配置文件到 ImmortalWrt 仓库  (Copy current repo config to ImmortalWrt repo)
-        run: cp -f .config feeds.conf.default diy.sh ImmortalWrt/
-
-      - name: 运行 diy.sh (Run diy.sh)
-        working-directory: ImmortalWrt
         run: |
-          chmod +x diy.sh
-          ./diy.sh
+          # cp -f feeds.conf.default diy.sh ImmortalWrt/
+          cp -f config/master.diffconfig ImmortalWrt/.config
+
+      # - name: 运行 diy.sh (Run diy.sh)
+      #   working-directory: ImmortalWrt
+      #   run: |
+      #     chmod +x diy.sh
+      #     ./diy.sh
 
       - name: 更新并下载 feeds (Update and download feeds)
         working-directory: ImmortalWrt
         run: ./scripts/feeds update -a && ./scripts/feeds install -a
 
-      - name: 再次复制当前仓库的配置文件到 ImmortalWrt 仓库 (Copy current repo config to ImmortalWrt repo again)
-        run: cp -f .config feeds.conf.default diy.sh ImmortalWrt/
+      # - name: 再次复制当前仓库的配置文件到 ImmortalWrt 仓库 (Copy current repo config to ImmortalWrt repo again)
+      #   run: cp -f .config feeds.conf.default diy.sh ImmortalWrt/
+
+      - name: 生成完整 .config
+        working-directory: ImmortalWrt
+        run: make defconfig
+
+      - name: 检查并修补 Rust 的 download-ci-llvm 配置
+        working-directory: ImmortalWrt
+        run: |
+          RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
+
+          if [ ! -f "$RUST_MAKEFILE" ]; then
+            echo "Rust Makefile 不存在，跳过修补。"
+            exit 0
+          fi
+
+          if grep -q -- '--set=llvm\.download-ci-llvm=false' "$RUST_MAKEFILE"; then
+            echo "Makefile 已包含 download-ci-llvm=false，无需修补（该分支已修复）。"
+            exit 0
+          fi
+
+          echo "检测到需要修补，正在将 download-ci-llvm 相关配置强制设为 false..."
+          sed -i 's/--set=llvm\.download-ci-llvm=true/--set=llvm.download-ci-llvm=false/g' "$RUST_MAKEFILE"
+          sed -i 's/--set=llvm\.download-ci-llvm=if-unchanged/--set=llvm.download-ci-llvm=false/g' "$RUST_MAKEFILE"
+
+          echo "修补完成。当前配置："
+          grep -n "download-ci-llvm" "$RUST_MAKEFILE" || true
 
       - name: 编译前上传配置 (Upload config before build)
         uses: actions/upload-artifact@v4
@@ -109,6 +137,9 @@ jobs:
           ref: ${{inputs.branch}}
           path: ImmortalWrt
 
+      - name: 创建 update 目录 (Create update directory)
+        run: mkdir -p ImmortalWrt/update
+
       - name: 开启 SSH 服务 (Start SSH service)
         uses: lhotari/action-upterm@v1
         with:
@@ -123,21 +154,23 @@ jobs:
         working-directory: ImmortalWrt
         run: |
           RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
-          echo "正在检查 $RUST_MAKEFILE 中的 download-ci-llvm 配置..."
-          
-          # 显示当前配置，便于在日志中确认
-          grep -n "download-ci-llvm" "$RUST_MAKEFILE" || true
-      
-          # 强制将可能引发问题的 true 或 if-unchanged 值替换为 false
-          if grep -qE '\-\-set=llvm\.download-ci-llvm=(true|if-unchanged)' "$RUST_MAKEFILE"; then
-            echo "检测到需要修补的配置，正在应用补丁..."
-            sed -i 's/--set=llvm\.download-ci-llvm=true/--set=llvm.download-ci-llvm=false/g' "$RUST_MAKEFILE"
-            sed -i 's/--set=llvm\.download-ci-llvm=if-unchanged/--set=llvm.download-ci-llvm=false/g' "$RUST_MAKEFILE"
-            echo "补丁已应用。修改后的配置："
-            grep -n "download-ci-llvm" "$RUST_MAKEFILE"
-          else
-            echo "配置已是最新或无需修补。"
+
+          if [ ! -f "$RUST_MAKEFILE" ]; then
+            echo "Rust Makefile 不存在，跳过修补。"
+            exit 0
           fi
+
+          if grep -q -- '--set=llvm\.download-ci-llvm=false' "$RUST_MAKEFILE"; then
+            echo "Makefile 已包含 download-ci-llvm=false，无需修补（该分支已修复）。"
+            exit 0
+          fi
+
+          echo "检测到需要修补，正在将 download-ci-llvm 相关配置强制设为 false..."
+          sed -i 's/--set=llvm\.download-ci-llvm=true/--set=llvm.download-ci-llvm=false/g' "$RUST_MAKEFILE"
+          sed -i 's/--set=llvm\.download-ci-llvm=if-unchanged/--set=llvm.download-ci-llvm=false/g' "$RUST_MAKEFILE"
+
+          echo "修补完成。当前配置："
+          grep -n "download-ci-llvm" "$RUST_MAKEFILE" || true
 
       - name: 编译前上传配置 (Upload config before build)
         uses: actions/upload-artifact@v4
@@ -146,6 +179,7 @@ jobs:
           path: |
             ImmortalWrt/feeds.conf.default
             ImmortalWrt/.config
+            ImmortalWrt/update/
           include-hidden-files: true
 
       - name: 多线程编译 ImmortalWrt (Build ImmortalWrt multithreading)
