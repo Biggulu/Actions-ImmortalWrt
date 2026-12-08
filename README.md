@@ -52,6 +52,15 @@
 
 12. ![Build success](img/build-success.png)当页面像这样显示绿色的✅的时候，就说明编译完成了，点击进去到这个界面![build-result](img/build-result.png)找到 ImmortalWrt-build-result ，就是编译后的固件了。直接点击下载就可以
 
+## 修改说明：
+### 正常流程
+1. 自动编译会加载config/master.diffconfig使用`make defconfig`命令生成编译配置
+### 通过 SSH 连接到 Github Actions 进行编译
+1. 需要自己生成编译配置文件
+2. 25.12.config   master.config   master.diffconfig分别对应了25.12分支的全部配置，master分支的全部配置，master的差异配置
+3. 需要生成新的差异配置可以在SSH中使用`./scripts/diffconfig.sh > master.diffconfig`生成
+4. SSH中需要导出的文件可以放在ImmortalWrt/update中会自动打包上传
+
 ## 如何定制 config 和 feeds：
 
 1. 克隆对应分支的 openwrt 仓库(可以使用自己的 ubuntu 系统，教程里是利用免费的 github codespaces 进行定制)
@@ -83,7 +92,7 @@
    ```
    会将 `feeds.conf.default` 与 `.config` 两个文件压缩为 `conf.zip` ，将 `conf.zip` 下载到本地，然后解压可以得到自己定制好的 config 和 feed 啦
 
-## 编译之如何单独编译某一个模块
+## 编译之如何单独编译某一个模块（此项目中无法进行以下操作）
 
 1. 想单独编译某一个模块，前提是你当前的环境已经编译过一次**完整的 openwrt 固件**才行，因为编译完整的 openwrt 固件时，它会自动编译工具链，没有工具链就没法单独编译模块，这一点你必须清楚地了解。如果你的当前环境已经编译过**完整的 openwrt 固件**了，但是还是显示缺少依赖，那么很抱歉，只能从头编译了
 
